@@ -1,0 +1,1527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SPLADE-IoT Anomaly Detection Dashboard</title>
+    <link rel="stylesheet" href="/static/styles.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Header -->
+        <header class="app-header">
+            <div class="header-content">
+                <div class="logo-section">
+                    <i class="fas fa-microchip"></i>
+                    <h1>SPLADE-IoT</h1>
+                    <span class="subtitle">Anomaly Detection System</span>
+                </div>
+                <div class="header-status">
+                    <div class="status-indicator" id="apiStatus">
+                        <span class="status-dot"></span>
+                        <span class="status-text">Checking...</span>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Navigation Tabs -->
+        <nav class="tab-navigation">
+            <button class="tab-btn" data-tab="live">
+                <i class="fas fa-broadcast-tower"></i>
+                <span>Live Data</span>
+            </button>
+            <button class="tab-btn" data-tab="practical">
+                <i class="fas fa-cogs"></i>
+                <span>Practical Guide</span>
+            </button>
+            <button class="tab-btn" data-tab="guide">
+                <i class="fas fa-book"></i>
+                <span>Complete Guide</span>
+            </button>
+            <button class="tab-btn" data-tab="api">
+                <i class="fas fa-code"></i>
+                <span>API Reference</span>
+            </button>
+        </nav>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Live Data Tab -->
+            <div id="live" class="tab-content">
+                <div class="content-header">
+                    <h2><i class="fas fa-broadcast-tower"></i> Live Firebase Data</h2>
+                    <div class="header-actions">
+                        <label class="auto-refresh-toggle">
+                            <input type="checkbox" id="autoRefresh" checked>
+                            <span>Auto-refresh (30s)</span>
+                        </label>
+                        <button class="btn btn-primary" onclick="refreshLiveData()">
+                            <i class="fas fa-sync-alt"></i> Refresh Now
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Firebase Status -->
+                <div class="firebase-status-card" id="firebaseStatusCard">
+                    <div class="status-content">
+                        <i class="fas fa-circle-notch fa-spin"></i>
+                        <span>Checking Firebase connection...</span>
+                    </div>
+                </div>
+
+                <!-- Live Stats -->
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-icon" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">
+                            <i class="fas fa-database"></i>
+                        </div>
+                        <div class="stat-content">
+                            <h3 id="totalReadings">-</h3>
+                            <p>Total Readings</p>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon" style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);">
+                            <i class="fas fa-thermometer-half"></i>
+                        </div>
+                        <div class="stat-content">
+                            <h3 id="avgTemperature">-</h3>
+                            <p>Avg Temperature (°C)</p>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon" style="background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);">
+                            <i class="fas fa-tint"></i>
+                        </div>
+                        <div class="stat-content">
+                            <h3 id="avgHumidity">-</h3>
+                            <p>Avg Humidity (%)</p>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon" style="background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%);">
+                            <i class="fas fa-sun"></i>
+                        </div>
+                        <div class="stat-content">
+                            <h3 id="avgLuminosity">-</h3>
+                            <p>Avg Luminosity (lux)</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Live Prediction Card -->
+                <div class="live-prediction-card">
+                    <div class="card-header">
+                        <h3><i class="fas fa-brain"></i> Current Prediction</h3>
+                        <span class="last-update" id="lastUpdate">Never updated</span>
+                    </div>
+                    <div id="livePredictionResult" class="prediction-result-container">
+                        <div class="empty-state">
+                            <i class="fas fa-clock"></i>
+                            <p>Waiting for data...</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Live Charts Section -->
+                <div class="live-charts-section">
+                    <div class="chart-container-large">
+                        <h3><i class="fas fa-chart-line"></i> Temperature Over Time</h3>
+                        <canvas id="temperatureChart"></canvas>
+                    </div>
+                    <div class="chart-container-large">
+                        <h3><i class="fas fa-chart-line"></i> Humidity Over Time</h3>
+                        <canvas id="humidityChart"></canvas>
+                    </div>
+                    <div class="chart-container-large">
+                        <h3><i class="fas fa-chart-line"></i> Luminosity Over Time</h3>
+                        <canvas id="luminosityChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Sensor Statistics -->
+                <div class="sensor-stats-grid">
+                    <div class="sensor-stat-card">
+                        <h4><i class="fas fa-thermometer-half"></i> Temperature</h4>
+                        <div class="stat-values">
+                            <div class="stat-value">
+                                <span class="label">Min:</span>
+                                <span class="value" id="tempMin">-</span>
+                            </div>
+                            <div class="stat-value">
+                                <span class="label">Max:</span>
+                                <span class="value" id="tempMax">-</span>
+                            </div>
+                            <div class="stat-value">
+                                <span class="label">Avg:</span>
+                                <span class="value" id="tempAvg">-</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="sensor-stat-card">
+                        <h4><i class="fas fa-tint"></i> Humidity</h4>
+                        <div class="stat-values">
+                            <div class="stat-value">
+                                <span class="label">Min:</span>
+                                <span class="value" id="humidMin">-</span>
+                            </div>
+                            <div class="stat-value">
+                                <span class="label">Max:</span>
+                                <span class="value" id="humidMax">-</span>
+                            </div>
+                            <div class="stat-value">
+                                <span class="label">Avg:</span>
+                                <span class="value" id="humidAvg">-</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="sensor-stat-card">
+                        <h4><i class="fas fa-sun"></i> Luminosity</h4>
+                        <div class="stat-values">
+                            <div class="stat-value">
+                                <span class="label">Min:</span>
+                                <span class="value" id="lightMin">-</span>
+                            </div>
+                            <div class="stat-value">
+                                <span class="label">Max:</span>
+                                <span class="value" id="lightMax">-</span>
+                            </div>
+                            <div class="stat-value">
+                                <span class="label">Avg:</span>
+                                <span class="value" id="lightAvg">-</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Practical Guide Tab -->
+            <div id="practical" class="tab-content">
+                <div class="content-header">
+                    <h2><i class="fas fa-cogs"></i> Practical Guide</h2>
+                    <p class="subtitle-text">See how the AI works with real data and model files</p>
+                </div>
+
+                <div class="practical-guide-container">
+                    <!-- Model Architecture Overview -->
+                    <div class="practical-section">
+                        <h3><i class="fas fa-project-diagram"></i> Model Architecture</h3>
+                        <div class="practical-content">
+                            <p>The system uses a dual-model approach:</p>
+                            <div class="model-showcase">
+                                <div class="model-showcase-item">
+                                    <h4><i class="fas fa-chart-bar"></i> Sparse Encoder</h4>
+                                    <ul>
+                                        <li><strong>File:</strong> <code>sparse_encoder.pkl</code></li>
+                                        <li><strong>Type:</strong> Statistical feature extractor</li>
+                                        <li><strong>Output:</strong> Top-12 interpretable features</li>
+                                        <li><strong>Purpose:</strong> Fast, explainable anomaly detection</li>
+                                    </ul>
+                                </div>
+                                <div class="model-showcase-item">
+                                    <h4><i class="fas fa-brain"></i> Dense Autoencoder</h4>
+                                    <ul>
+                                        <li><strong>File:</strong> <code>dense_encoder.pth</code></li>
+                                        <li><strong>Type:</strong> PyTorch neural network</li>
+                                        <li><strong>Architecture:</strong> 180 → 256 → 128 → 32 → 128 → 256 → 180</li>
+                                        <li><strong>Purpose:</strong> Complex pattern detection</li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- How It Works -->
+                    <div class="practical-section">
+                        <h3><i class="fas fa-play-circle"></i> How Evaluation Works</h3>
+                        <div class="practical-content">
+                            <div class="evaluation-steps">
+                                <div class="eval-step">
+                                    <div class="eval-number">1</div>
+                                    <div class="eval-content">
+                                        <h4>Input Processing</h4>
+                                        <p>60 consecutive sensor readings are collected and converted to a time-series window (60 × 3 = 180 features)</p>
+                                        <code class="code-snippet">window = adapter.docs_to_window(documents)</code>
+                                    </div>
+                                </div>
+                                <div class="eval-step">
+                                    <div class="eval-number">2</div>
+                                    <div class="eval-content">
+                                        <h4>Sparse Encoding</h4>
+                                        <p>Statistical features (mean, std, min, max, etc.) are extracted and top-12 are selected</p>
+                                        <code class="code-snippet">sparse_features = sparse_encoder.encode(window)</code>
+                                    </div>
+                                </div>
+                                <div class="eval-step">
+                                    <div class="eval-number">3</div>
+                                    <div class="eval-content">
+                                        <h4>Dense Encoding</h4>
+                                        <p>Window is flattened, normalized, and passed through the autoencoder</p>
+                                        <code class="code-snippet">reconstructed, latent = autoencoder(window_tensor)</code>
+                                    </div>
+                                </div>
+                                <div class="eval-step">
+                                    <div class="eval-number">4</div>
+                                    <div class="eval-content">
+                                        <h4>Anomaly Detection</h4>
+                                        <p>Reconstruction error and sparse score are computed and compared to thresholds</p>
+                                        <code class="code-snippet">is_anomaly = (error > 0.02) or (score > 0.5)</code>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Model Files Info -->
+                    <div class="practical-section">
+                        <h3><i class="fas fa-file-code"></i> Model Files</h3>
+                        <div class="practical-content">
+                            <div class="file-info-grid">
+                                <div class="file-info-card">
+                                    <h4><i class="fas fa-file"></i> sparse_encoder.pkl</h4>
+                                    <p>Contains:</p>
+                                    <ul>
+                                        <li>Selected feature indices</li>
+                                        <li>StandardScaler for normalization</li>
+                                        <li>Feature importance scores</li>
+                                        <li>Sensor names and configuration</li>
+                                    </ul>
+                                </div>
+                                <div class="file-info-card">
+                                    <h4><i class="fas fa-file"></i> dense_encoder.pth</h4>
+                                    <p>Contains:</p>
+                                    <ul>
+                                        <li>PyTorch model state dict</li>
+                                        <li>Encoder/decoder weights</li>
+                                        <li>StandardScaler for input normalization</li>
+                                        <li>Model architecture parameters</li>
+                                    </ul>
+                                </div>
+                                <div class="file-info-card">
+                                    <h4><i class="fas fa-file"></i> model_metadata.json</h4>
+                                    <p>Contains:</p>
+                                    <ul>
+                                        <li>Window size (60)</li>
+                                        <li>Feature order</li>
+                                        <li>Thresholds (dense: 0.02, sparse: 0.5)</li>
+                                        <li>Training configuration</li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Example Evaluation -->
+                    <div class="practical-section">
+                        <h3><i class="fas fa-flask"></i> Example Evaluation</h3>
+                        <div class="practical-content">
+                            <div class="code-example">
+                                <h4>Python Code Example:</h4>
+                                <pre><code># Load models (done on API startup)
+sparse_encoder = pickle.load(open('sparse_encoder.pkl', 'rb'))
+checkpoint = torch.load('dense_encoder.pth')
+autoencoder = WindowAutoencoder(
+    input_dim=checkpoint['input_dim'],
+    latent_dim=checkpoint['latent_dim']
+)
+autoencoder.load_state_dict(checkpoint['model_state_dict'])
+
+# Prepare window (60 readings)
+window = adapter.docs_to_window(documents)  # Shape: (60, 3)
+
+# Sparse encoding
+sparse_features = sparse_encoder.encode(window)
+sparse_score = np.mean(list(sparse_features.values()))
+
+# Dense encoding
+window_flat = window.reshape(1, -1)  # (1, 180)
+window_scaled = scaler.transform(window_flat)
+window_tensor = torch.FloatTensor(window_scaled)
+
+autoencoder.eval()
+with torch.no_grad():
+    reconstructed, latent = autoencoder(window_tensor)
+    reconstruction_error = torch.mean(
+        (window_tensor - reconstructed) ** 2
+    ).item()
+
+# Decision
+is_anomaly = (reconstruction_error > 0.02) or (sparse_score > 0.5)</code></pre>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Predict Tab -->
+            <div id="predict" class="tab-content">
+                <div class="content-header">
+                    <h2><i class="fas fa-brain"></i> Anomaly Prediction</h2>
+                </div>
+
+                <div class="predict-container">
+                    <div class="input-section">
+                        <h3><i class="fas fa-upload"></i> Input Data</h3>
+                        <div class="input-methods">
+                            <button class="btn btn-secondary" onclick="loadSampleData()">
+                                <i class="fas fa-flask"></i> Load Sample Data
+                            </button>
+                            <button class="btn btn-secondary" onclick="document.getElementById('fileInput').click()">
+                                <i class="fas fa-file-upload"></i> Upload JSON File
+                            </button>
+                            <input type="file" id="fileInput" accept=".json" style="display: none;" onchange="handleFileUpload(event)">
+                        </div>
+                        <textarea id="dataInput" class="data-textarea" placeholder='Paste JSON data here or use sample data...&#10;&#10;Example:&#10;{&#10;  "documents": [&#10;    {"temperature": 23.4, "humidite": 61.2, "luminosite": 180.0, "timestamp": 1234567890},&#10;    ...&#10;  ]&#10;}'></textarea>
+                        <div class="input-actions">
+                            <button class="btn btn-primary" onclick="validateData()">
+                                <i class="fas fa-check-circle"></i> Validate
+                            </button>
+                            <button class="btn btn-success" onclick="predictAnomaly()">
+                                <i class="fas fa-search"></i> Predict Anomaly
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="results-section">
+                        <h3><i class="fas fa-chart-line"></i> Prediction Results</h3>
+                        <div id="predictionResults" class="results-container">
+                            <div class="empty-state">
+                                <i class="fas fa-search"></i>
+                                <p>No prediction yet. Enter data and click "Predict Anomaly"</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Guide Tab -->
+            <div id="guide" class="tab-content">
+                <div class="guide-container">
+                    <div class="guide-header">
+                        <h1><i class="fas fa-graduation-cap"></i> Complete Implementation Guide</h1>
+                        <p class="guide-subtitle">A comprehensive guide to understanding and reproducing the SPLADE-IoT anomaly detection system</p>
+                    </div>
+
+                    <!-- Table of Contents -->
+                    <div class="toc-section">
+                        <h2><i class="fas fa-list"></i> Table of Contents</h2>
+                        <div class="toc-list">
+                            <a href="#overview" class="toc-item">1. System Overview</a>
+                            <a href="#innovations" class="toc-item">2. Key Innovations & Differentiation</a>
+                            <a href="#architecture" class="toc-item">3. Architecture & Design</a>
+                            <a href="#data-preparation" class="toc-item">4. Data Preparation</a>
+                            <a href="#feature-engineering" class="toc-item">5. Feature Engineering</a>
+                            <a href="#sparse-encoder" class="toc-item">6. Sparse Encoder Implementation</a>
+                            <a href="#dense-encoder" class="toc-item">7. Dense Autoencoder Implementation</a>
+                            <a href="#training" class="toc-item">8. Training Process</a>
+                            <a href="#inference" class="toc-item">9. Inference & Prediction</a>
+                            <a href="#api-integration" class="toc-item">10. API Integration</a>
+                            <a href="#deployment" class="toc-item">11. Deployment & Production</a>
+                        </div>
+                    </div>
+
+                    <!-- Guide Sections -->
+                    <div class="guide-sections">
+                        <!-- Section 1: Overview -->
+                        <section id="overview" class="guide-section">
+                            <div class="section-header" onclick="toggleSection(this)">
+                                <h2><span class="section-number">1</span> System Overview</h2>
+                                <i class="fas fa-chevron-down"></i>
+                            </div>
+                            <div class="section-content">
+                                <div class="content-block">
+                                    <h3>What is SPLADE-IoT?</h3>
+                                    <p>SPLADE-IoT is a hybrid anomaly detection system specifically designed for IoT sensor data. It combines:</p>
+                                    <ul>
+                                        <li><strong>Sparse Encoder:</strong> Extracts interpretable statistical features for explainability</li>
+                                        <li><strong>Dense Autoencoder:</strong> Deep learning model for complex pattern detection</li>
+                                    </ul>
+                                </div>
+                                <div class="content-block">
+                                    <h3>Key Features</h3>
+                                    <div class="feature-grid">
+                                        <div class="feature-item">
+                                            <i class="fas fa-check-circle"></i>
+                                            <span>Real-time anomaly detection</span>
+                                        </div>
+                                        <div class="feature-item">
+                                            <i class="fas fa-check-circle"></i>
+                                            <span>Firebase integration ready</span>
+                                        </div>
+                                        <div class="feature-item">
+                                            <i class="fas fa-check-circle"></i>
+                                            <span>Interpretable predictions</span>
+                                        </div>
+                                        <div class="feature-item">
+                                            <i class="fas fa-check-circle"></i>
+                                            <span>Production-ready API</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="content-block">
+                                    <h3>System Flow</h3>
+                                    <div class="flow-diagram">
+                                        <div class="flow-step">
+                                            <div class="flow-icon"><i class="fas fa-database"></i></div>
+                                            <div class="flow-content">
+                                                <h4>1. Data Ingestion</h4>
+                                                <p>Firebase documents → Feature adapter</p>
+                                            </div>
+                                        </div>
+                                        <div class="flow-arrow">→</div>
+                                        <div class="flow-step">
+                                            <div class="flow-icon"><i class="fas fa-window-maximize"></i></div>
+                                            <div class="flow-content">
+                                                <h4>2. Windowing</h4>
+                                                <p>60 consecutive readings → Time-series window</p>
+                                            </div>
+                                        </div>
+                                        <div class="flow-arrow">→</div>
+                                        <div class="flow-step">
+                                            <div class="flow-icon"><i class="fas fa-chart-bar"></i></div>
+                                            <div class="flow-content">
+                                                <h4>3. Feature Extraction</h4>
+                                                <p>Sparse encoder extracts interpretable features</p>
+                                            </div>
+                                        </div>
+                                        <div class="flow-arrow">→</div>
+                                        <div class="flow-step">
+                                            <div class="flow-icon"><i class="fas fa-brain"></i></div>
+                                            <div class="flow-content">
+                                                <h4>4. Deep Learning</h4>
+                                                <p>Dense autoencoder detects complex patterns</p>
+                                            </div>
+                                        </div>
+                                        <div class="flow-arrow">→</div>
+                                        <div class="flow-step">
+                                            <div class="flow-icon"><i class="fas fa-bell"></i></div>
+                                            <div class="flow-content">
+                                                <h4>5. Prediction</h4>
+                                                <p>Combined result → Anomaly score</p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </section>
+
+                        <!-- Section 2: Innovations -->
+                        <section id="innovations" class="guide-section">
+                            <div class="section-header" onclick="toggleSection(this)">
+                                <h2><span class="section-number">2</span> Key Innovations & Differentiation</h2>
+                                <i class="fas fa-chevron-down"></i>
+                            </div>
+                            <div class="section-content">
+                                <div class="content-block">
+                                    <h3>What Makes This Project Stand Out?</h3>
+                                    <p>This SPLADE-IoT implementation goes beyond typical anomaly detection projects by combining cutting-edge research concepts with practical production requirements:</p>
+                                </div>
+                                
+                                <div class="content-block">
+                                    <h3>1. Hybrid Sparse-Dense Architecture</h3>
+                                    <div class="innovation-box">
+                                        <h4>Beyond Standard Approaches</h4>
+                                        <p><strong>Typical projects</strong> use either statistical methods OR deep learning, but rarely both effectively combined.</p>
+                                        <p><strong>Our innovation:</strong> A dual-model architecture that leverages:</p>
+                                        <ul>
+                                            <li><strong>Sparse Encoder:</strong> Provides interpretability and fast inference (critical for production)</li>
+                                            <li><strong>Dense Autoencoder:</strong> Captures complex temporal patterns that statistical methods miss</li>
+                                            <li><strong>Fusion Strategy:</strong> Combines both models with OR logic for robust detection</li>
+                                        </ul>
+                                        <p>This hybrid approach gives you the best of both worlds: explainability AND performance.</p>
+                                    </div>
+                                </div>
+
+                                <div class="content-block">
+                                    <h3>2. Supervised Feature Selection in Unsupervised Learning</h3>
+                                    <div class="innovation-box">
+                                        <h4>Novel Feature Selection Method</h4>
+                                        <p>Most anomaly detection systems either:</p>
+                                        <ul>
+                                            <li>Use all features (inefficient, noisy)</li>
+                                            <li>Use unsupervised selection (may miss discriminative features)</li>
+                                        </ul>
+                                        <p><strong>Our innovation:</strong> We use supervised feature selection (between-class variance) during training, but maintain unsupervised anomaly detection at inference time.</p>
+                                        <p>This means:</p>
+                                        <ul>
+                                            <li>We learn which features best distinguish normal from anomalous patterns</li>
+                                            <li>We don't need labels during inference (true unsupervised)</li>
+                                            <li>We get interpretable, meaningful features (not just high-variance ones)</li>
+                                        </ul>
+                                        <p>This is a key SPLADE principle: using supervision to guide feature learning while maintaining unsupervised operation.</p>
+                                    </div>
+                                </div>
+
+                                <div class="content-block">
+                                    <h3>3. Production-Ready Explainability</h3>
+                                    <div class="innovation-box">
+                                        <h4>Not Just "Anomaly Detected"</h4>
+                                        <p><strong>Typical systems</strong> output: "Anomaly detected" or a single score.</p>
+                                        <p><strong>Our innovation:</strong> Rich, contextual explanations including:</p>
+                                        <ul>
+                                            <li>Current sensor readings with statistical context (min/max/avg)</li>
+                                            <li>Specific anomalous timestamps within the window</li>
+                                            <li>Top contributing features with weights</li>
+                                            <li>Reasons for each anomaly (which sensor, which statistic)</li>
+                                            <li>Model agreement (both models vs. single model)</li>
+                                        </ul>
+                                        <p>This level of explainability is crucial for IoT deployments where operators need to understand WHY an anomaly was flagged.</p>
+                                    </div>
+                                </div>
+
+                                <div class="content-block">
+                                    <h3>4. SPLADE Principles Applied to Time-Series</h3>
+                                    <div class="innovation-box">
+                                        <h4>Research Innovation</h4>
+                                        <p>SPLADE (Sparse Lexical and Expansion) was originally designed for information retrieval. We've adapted it for time-series anomaly detection:</p>
+                                        <ul>
+                                            <li><strong>Sparse Representations:</strong> Top-k feature selection (like SPLADE's sparse term weights)</li>
+                                            <li><strong>Feature Expansion:</strong> Statistical features expand raw sensor readings into rich representations</li>
+                                            <li><strong>Normalization:</strong> L2 normalization ensures features are comparable (SPLADE principle)</li>
+                                            <li><strong>Supervised Selection:</strong> Uses labels to learn discriminative features (SPLADE training)</li>
+                                        </ul>
+                                        <p>This is a novel application of SPLADE concepts to a completely different domain (IoT vs. text retrieval).</p>
+                                    </div>
+                                </div>
+
+                                <div class="content-block">
+                                    <h3>5. Complete PyTorch Implementation</h3>
+                                    <div class="innovation-box">
+                                        <h4>Educational & Production Value</h4>
+                                        <p>Unlike many projects that use high-level libraries (sklearn, keras) without understanding:</p>
+                                        <ul>
+                                            <li><strong>Pure PyTorch:</strong> Built from scratch using nn.Module, autograd, optimizers</li>
+                                            <li><strong>Best Practices:</strong> Batch normalization, dropout, proper train/eval modes</li>
+                                            <li><strong>Modular Design:</strong> Clean separation of concerns (models, training, inference)</li>
+                                            <li><strong>Production Code:</strong> Error handling, validation, proper model saving/loading</li>
+                                        </ul>
+                                        <p>This makes it both a learning resource AND a production-ready system.</p>
+                                    </div>
+                                </div>
+
+                                <div class="content-block">
+                                    <h3>6. Real-Time Firebase Integration</h3>
+                                    <div class="innovation-box">
+                                        <h4>Live Data Processing</h4>
+                                        <p>Most academic projects work with static datasets. This system:</p>
+                                        <ul>
+                                            <li>Connects to live Firebase Firestore</li>
+                                            <li>Processes streaming sensor data</li>
+                                            <li>Provides real-time predictions via REST API</li>
+                                            <li>Handles data validation and error cases gracefully</li>
+                                        </ul>
+                                        <p>This demonstrates how research concepts translate to real-world IoT deployments.</p>
+                                    </div>
+                                </div>
+
+                                <div class="content-block">
+                                    <h3>Comparison with Typical Projects</h3>
+                                    <div class="comparison-table">
+                                        <table>
+                                            <thead>
+                                                <tr>
+                                                    <th>Aspect</th>
+                                                    <th>Typical Projects</th>
+                                                    <th>This Project</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <tr>
+                                                    <td><strong>Architecture</strong></td>
+                                                    <td>Single model (statistical OR deep learning)</td>
+                                                    <td>Hybrid sparse-dense architecture</td>
+                                                </tr>
+                                                <tr>
+                                                    <td><strong>Feature Selection</strong></td>
+                                                    <td>All features or unsupervised selection</td>
+                                                    <td>Supervised selection with unsupervised inference</td>
+                                                </tr>
+                                                <tr>
+                                                    <td><strong>Explainability</strong></td>
+                                                    <td>Binary output or single score</td>
+                                                    <td>Rich contextual explanations with timestamps</td>
+                                                </tr>
+                                                <tr>
+                                                    <td><strong>Implementation</strong></td>
+                                                    <td>High-level libraries, black-box</td>
+                                                    <td>Pure PyTorch, fully transparent</td>
+                                                </tr>
+                                                <tr>
+                                                    <td><strong>Data Source</strong></td>
+                                                    <td>Static CSV/datasets</td>
+                                                    <td>Live Firebase integration</td>
+                                                </tr>
+                                                <tr>
+                                                    <td><strong>Research Basis</strong></td>
+                                                    <td>Standard ML techniques</td>
+                                                    <td>SPLADE principles adapted to time-series</td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+
+                                <div class="content-block">
+                                    <h3>Why This Matters</h3>
+                                    <p>This project demonstrates:</p>
+                                    <ul>
+                                        <li><strong>Research Innovation:</strong> Adapting SPLADE (a retrieval model) to anomaly detection</li>
+                                        <li><strong>Practical Engineering:</strong> Production-ready code with proper error handling</li>
+                                        <li><strong>Educational Value:</strong> Complete implementation that teaches PyTorch fundamentals</li>
+                                        <li><strong>Real-World Application:</strong> Live data processing, not just academic exercises</li>
+                                    </ul>
+                                    <p>It's not just "another anomaly detection project" - it's a complete system that bridges research concepts with production requirements.</p>
+                                </div>
+                            </div>
+                        </section>
+
+                        <!-- Section 3: Architecture -->
+                        <section id="architecture" class="guide-section">
+                            <div class="section-header" onclick="toggleSection(this)">
+                                <h2><span class="section-number">3</span> Architecture & Design</h2>
+                                <i class="fas fa-chevron-down"></i>
+                            </div>
+                            <div class="section-content">
+                                <div class="content-block">
+                                    <h3>System Components</h3>
+                                    <div class="code-block">
+                                        <pre><code>iot_ai/
+├── config.py              # Configuration constants
+├── firebase_adapter.py     # Firebase → Model format conversion
+├── data_generator.py       # Synthetic training data
+├── windowing.py           # Sliding window generation
+├── models.py              # Model definitions
+├── train.py               # Training script
+├── api.py                 # FastAPI server
+└── run_api.py             # API entry point</code></pre>
+                                    </div>
+                                </div>
+                                <div class="content-block">
+                                    <h3>Dual-Model Architecture</h3>
+                                    <p>The system uses two complementary models:</p>
+                                    <div class="model-comparison">
+                                        <div class="model-card">
+                                            <h4><i class="fas fa-chart-bar"></i> Sparse Encoder</h4>
+                                            <ul>
+                                                <li>Extracts statistical features (mean, std, min, max, etc.)</li>
+                                                <li>Selects top-k most discriminative features</li>
+                                                <li>Provides interpretability</li>
+                                                <li>Fast inference</li>
+                                            </ul>
+                                        </div>
+                                        <div class="model-card">
+                                            <h4><i class="fas fa-brain"></i> Dense Autoencoder</h4>
+                                            <ul>
+                                                <li>Deep neural network (encoder-decoder)</li>
+                                                <li>Learns complex patterns in normal data</li>
+                                                <li>High reconstruction error = anomaly</li>
+                                                <li>Primary detection model</li>
+                                            </ul>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="content-block">
+                                    <h3>Data Flow</h3>
+                                    <div class="architecture-diagram">
+                                        <div class="arch-layer">
+                                            <span class="layer-label">Input Layer</span>
+                                            <div class="layer-box">Firebase Documents<br/>(60 readings)</div>
+                                        </div>
+                                        <div class="arch-arrow">↓</div>
+                                        <div class="arch-layer">
+                                            <span class="layer-label">Adapter Layer</span>
+                                            <div class="layer-box">Feature Extraction<br/>(temperature, humidite, luminosite)</div>
+                                        </div>
+                                        <div class="arch-arrow">↓</div>
+                                        <div class="arch-layer">
+                                            <span class="layer-label">Window Layer</span>
+                                            <div class="layer-box">Time-series Window<br/>(60 × 3 = 180 features)</div>
+                                        </div>
+                                        <div class="arch-arrow">↓</div>
+                                        <div class="arch-layer">
+                                            <span class="layer-label">Parallel Processing</span>
+                                            <div class="layer-boxes">
+                                                <div class="layer-box">Sparse Encoder<br/>(12 features)</div>
+                                                <div class="layer-box">Dense Autoencoder<br/>(180 → 32 → 180)</div>
+                                            </div>
+                                        </div>
+                                        <div class="arch-arrow">↓</div>
+                                        <div class="arch-layer">
+                                            <span class="layer-label">Fusion Layer</span>
+                                            <div class="layer-box">Combined Prediction<br/>(Anomaly Score)</div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </section>
+
+                        <!-- Section 3: Data Preparation -->
+                        <section id="data-preparation" class="guide-section">
+                            <div class="section-header" onclick="toggleSection(this)">
+                                <h2><span class="section-number">4</span> Data Preparation</h2>
+                                <i class="fas fa-chevron-down"></i>
+                            </div>
+                            <div class="section-content">
+                                <div class="content-block">
+                                    <h3>Firebase Document Format</h3>
+                                    <p>Each Firebase document must contain exactly these fields:</p>
+                                    <div class="code-block">
+                                        <pre><code>{
+  "temperature": 23.4,    // Float: Temperature in Celsius
+  "humidite": 61.2,       // Float: Humidity percentage
+  "luminosite": 180.0,     // Float: Light intensity in lux
+  "timestamp": 1234567890, // Optional: Unix timestamp
+  "date": "2024-01-01"    // Optional: Date string
+}</code></pre>
+                                    </div>
+                                </div>
+                                <div class="content-block">
+                                    <h3>Feature Contract</h3>
+                                    <p>The system expects a strict feature order defined in <code>config.py</code>:</p>
+                                    <div class="code-block">
+                                        <pre><code>FEATURE_ORDER = [
+    "temperature",  # Index 0
+    "humidite",     # Index 1
+    "luminosite"    # Index 2
+]</code></pre>
+                                    </div>
+                                    <p><strong>Critical:</strong> Models are order-sensitive. Changing feature order requires retraining.</p>
+                                </div>
+                                <div class="content-block">
+                                    <h3>Window Requirements</h3>
+                                    <ul>
+                                        <li><strong>Window Size:</strong> Exactly 60 consecutive readings</li>
+                                        <li><strong>Stride:</strong> 30 (50% overlap for training)</li>
+                                        <li><strong>Sorting:</strong> Documents must be sorted by timestamp</li>
+                                    </ul>
+                                </div>
+                                <div class="content-block">
+                                    <h3>Data Validation</h3>
+                                    <p>The FirebaseAdapter performs strict validation:</p>
+                                    <div class="validation-steps">
+                                        <div class="validation-step">
+                                            <i class="fas fa-check"></i>
+                                            <span>Field existence check</span>
+                                        </div>
+                                        <div class="validation-step">
+                                            <i class="fas fa-check"></i>
+                                            <span>Null/None detection</span>
+                                        </div>
+                                        <div class="validation-step">
+                                            <i class="fas fa-check"></i>
+                                            <span>Type conversion (to float)</span>
+                                        </div>
+                                        <div class="validation-step">
+                                            <i class="fas fa-check"></i>
+                                            <span>Finite value check</span>
+                                        </div>
+                                        <div class="validation-step">
+                                            <i class="fas fa-check"></i>
+                                            <span>Window size validation</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </section>
+
+                        <!-- Section 4: Feature Engineering -->
+                        <section id="feature-engineering" class="guide-section">
+                            <div class="section-header" onclick="toggleSection(this)">
+                                <h2><span class="section-number">5</span> Feature Engineering</h2>
+                                <i class="fas fa-chevron-down"></i>
+                            </div>
+                            <div class="section-content">
+                                <div class="content-block">
+                                    <h3>Statistical Features</h3>
+                                    <p>For each sensor in a window, we extract 8 statistical features:</p>
+                                    <div class="feature-table">
+                                        <table>
+                                            <thead>
+                                                <tr>
+                                                    <th>Feature</th>
+                                                    <th>Description</th>
+                                                    <th>Formula</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <tr>
+                                                    <td><code>mean</code></td>
+                                                    <td>Average value</td>
+                                                    <td>μ = Σx / n</td>
+                                                </tr>
+                                                <tr>
+                                                    <td><code>std</code></td>
+                                                    <td>Standard deviation</td>
+                                                    <td>σ = √(Σ(x-μ)² / n)</td>
+                                                </tr>
+                                                <tr>
+                                                    <td><code>min</code></td>
+                                                    <td>Minimum value</td>
+                                                    <td>min(x)</td>
+                                                </tr>
+                                                <tr>
+                                                    <td><code>max</code></td>
+                                                    <td>Maximum value</td>
+                                                    <td>max(x)</td>
+                                                </tr>
+                                                <tr>
+                                                    <td><code>range</code></td>
+                                                    <td>Peak-to-peak</td>
+                                                    <td>max(x) - min(x)</td>
+                                                </tr>
+                                                <tr>
+                                                    <td><code>median</code></td>
+                                                    <td>Median value</td>
+                                                    <td>median(x)</td>
+                                                </tr>
+                                                <tr>
+                                                    <td><code>trend</code></td>
+                                                    <td>Linear trend</td>
+                                                    <td>(x[n] - x[0]) / n</td>
+                                                </tr>
+                                                <tr>
+                                                    <td><code>iqr</code></td>
+                                                    <td>Interquartile range</td>
+                                                    <td>Q₃ - Q₁</td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                    <p><strong>Total features per window:</strong> 3 sensors × 8 features = 24 features</p>
+                                </div>
+                                <div class="content-block">
+                                    <h3>Feature Selection</h3>
+                                    <p>The sparse encoder selects the top-k most discriminative features using:</p>
+                                    <div class="formula-box">
+                                        <h4>Between-Class Variance Ratio</h4>
+                                        <code>importance = (μ_normal - μ_anomaly)² / (σ_total + ε)</code>
+                                        <p>Where:</p>
+                                        <ul>
+                                            <li>μ_normal: Mean of normal samples</li>
+                                            <li>μ_anomaly: Mean of anomaly samples</li>
+                                            <li>σ_total: Total variance</li>
+                                            <li>ε: Small epsilon to prevent division by zero</li>
+                                        </ul>
+                                    </div>
+                                </div>
+                                <div class="content-block">
+                                    <h3>Feature Normalization</h3>
+                                    <p>Selected features are normalized using:</p>
+                                    <ol>
+                                        <li><strong>StandardScaler:</strong> Z-score normalization</li>
+                                        <li><strong>ReLU:</strong> max(0, x) to ensure non-negative</li>
+                                        <li><strong>L2 Normalization:</strong> x / ||x||₂</li>
+                                    </ol>
+                                </div>
+                            </div>
+                        </section>
+
+                        <!-- Section 5: Sparse Encoder -->
+                        <section id="sparse-encoder" class="guide-section">
+                            <div class="section-header" onclick="toggleSection(this)">
+                                <h2><span class="section-number">6</span> Sparse Encoder Implementation</h2>
+                                <i class="fas fa-chevron-down"></i>
+                            </div>
+                            <div class="section-content">
+                                <div class="content-block">
+                                    <h3>Implementation Details</h3>
+                                    <div class="code-block">
+                                        <pre><code>class SparseFeatureEncoder:
+    def __init__(self, top_k=15, sensor_names=None):
+        self.top_k = top_k
+        self.sensor_names = sensor_names
+        self.scaler = StandardScaler()
+        self.selected_features = None
+        self.fitted = False
+    
+    def fit(self, windows, labels=None):
+        # Extract all features from all windows
+        all_features = []
+        for window in windows:
+            feats = self._extract_all_features(window)
+            all_features.append(list(feats.values()))
+        
+        # Normalize features
+        all_features = np.array(all_features)
+        self.scaler.fit(all_features)
+        
+        # Select top-k features
+        if labels is not None:
+            # Supervised: use between-class variance
+            normal_feats = all_features[labels == 0]
+            anomaly_feats = all_features[labels == 1]
+            normal_mean = np.mean(normal_feats, axis=0)
+            anomaly_mean = np.mean(anomaly_feats, axis=0)
+            total_var = np.var(all_features, axis=0)
+            self.feature_importance = (normal_mean - anomaly_mean) ** 2 / (total_var + 1e-8)
+        else:
+            # Unsupervised: use variance
+            self.feature_importance = np.var(all_features, axis=0)
+        
+        top_indices = np.argsort(self.feature_importance)[-self.top_k:]
+        self.selected_features = [self.feature_names[i] for i in top_indices]
+        self.fitted = True</code></pre>
+                                    </div>
+                                </div>
+                                <div class="content-block">
+                                    <h3>Encoding Process</h3>
+                                    <ol>
+                                        <li>Extract all 24 statistical features from window</li>
+                                        <li>Apply StandardScaler transformation</li>
+                                        <li>Select top-k features (default: 12)</li>
+                                        <li>Apply ReLU: max(0, x)</li>
+                                        <li>L2 normalize: x / ||x||₂</li>
+                                        <li>Return sparse representation as dictionary</li>
+                                    </ol>
+                                </div>
+                                <div class="content-block">
+                                    <h3>Why Sparse?</h3>
+                                    <p>The sparse encoder provides:</p>
+                                    <ul>
+                                        <li><strong>Interpretability:</strong> Each feature has a clear meaning</li>
+                                        <li><strong>Efficiency:</strong> Only top-k features are used</li>
+                                        <li><strong>Explainability:</strong> Can identify which sensor/statistic triggered anomaly</li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </section>
+
+                        <!-- Section 6: Dense Autoencoder -->
+                        <section id="dense-encoder" class="guide-section">
+                            <div class="section-header" onclick="toggleSection(this)">
+                                <h2><span class="section-number">7</span> Dense Autoencoder Implementation</h2>
+                                <i class="fas fa-chevron-down"></i>
+                            </div>
+                            <div class="section-content">
+                                <div class="content-block">
+                                    <h3>Architecture</h3>
+                                    <div class="architecture-diagram">
+                                        <div class="autoencoder-diagram">
+                                            <div class="ae-layer">
+                                                <div class="ae-box">Input<br/>180 dims</div>
+                                            </div>
+                                            <div class="ae-arrow">↓</div>
+                                            <div class="ae-layer">
+                                                <div class="ae-box">Encoder<br/>256 → 128 → 32</div>
+                                            </div>
+                                            <div class="ae-arrow">↓</div>
+                                            <div class="ae-layer">
+                                                <div class="ae-box">Latent<br/>32 dims</div>
+                                            </div>
+                                            <div class="ae-arrow">↓</div>
+                                            <div class="ae-layer">
+                                                <div class="ae-box">Decoder<br/>32 → 128 → 256</div>
+                                            </div>
+                                            <div class="ae-arrow">↓</div>
+                                            <div class="ae-layer">
+                                                <div class="ae-box">Output<br/>180 dims</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="content-block">
+                                    <h3>Network Architecture</h3>
+                                    <div class="code-block">
+                                        <pre><code>class WindowAutoencoder(nn.Module):
+    def __init__(self, input_dim=180, latent_dim=32):
+        super().__init__()
+        
+        # Encoder
+        self.encoder = nn.Sequential(
+            nn.Linear(input_dim, 256),
+            nn.ReLU(),
+            nn.BatchNorm1d(256),
+            nn.Dropout(0.2),
+            nn.Linear(256, 128),
+            nn.ReLU(),
+            nn.BatchNorm1d(128),
+            nn.Linear(128, latent_dim)
+        )
+        
+        # Decoder
+        self.decoder = nn.Sequential(
+            nn.Linear(latent_dim, 128),
+            nn.ReLU(),
+            nn.Linear(128, 256),
+            nn.ReLU(),
+            nn.Linear(256, input_dim)
+        )
+    
+    def forward(self, x):
+        latent = self.encoder(x)
+        reconstructed = self.decoder(latent)
+        return reconstructed, latent</code></pre>
+                                    </div>
+                                </div>
+                                <div class="content-block">
+                                    <h3>Training Strategy</h3>
+                                    <ul>
+                                        <li><strong>Training Data:</strong> Only normal windows (labels == 0)</li>
+                                        <li><strong>Loss Function:</strong> Mean Squared Error (MSE)</li>
+                                        <li><strong>Optimizer:</strong> Adam with learning rate 0.001</li>
+                                        <li><strong>Regularization:</strong> Dropout (0.2) + Weight decay (1e-5)</li>
+                                        <li><strong>Epochs:</strong> 30</li>
+                                        <li><strong>Batch Size:</strong> 128</li>
+                                    </ul>
+                                </div>
+                                <div class="content-block">
+                                    <h3>Anomaly Detection Principle</h3>
+                                    <div class="principle-box">
+                                        <h4>Reconstruction Error Hypothesis</h4>
+                                        <p>The autoencoder learns to reconstruct <strong>normal</strong> patterns. When an anomaly is presented:</p>
+                                        <ol>
+                                            <li>The encoder compresses the input to latent space</li>
+                                            <li>The decoder reconstructs from latent space</li>
+                                            <li>Normal patterns → Low reconstruction error</li>
+                                            <li>Anomalous patterns → High reconstruction error</li>
+                                        </ol>
+                                        <div class="formula-box">
+                                            <code>reconstruction_error = MSE(input, reconstructed)</code>
+                                            <br/>
+                                            <code>is_anomaly = reconstruction_error > threshold</code>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </section>
+
+                        <!-- Section 7: Training -->
+                        <section id="training" class="guide-section">
+                            <div class="section-header" onclick="toggleSection(this)">
+                                <h2><span class="section-number">8</span> Training Process</h2>
+                                <i class="fas fa-chevron-down"></i>
+                            </div>
+                            <div class="section-content">
+                                <div class="content-block">
+                                    <h3>Step-by-Step Training</h3>
+                                    <div class="training-steps">
+                                        <div class="training-step">
+                                            <div class="step-number">1</div>
+                                            <div class="step-content">
+                                                <h4>Generate Training Data</h4>
+                                                <p>Create synthetic IoT sensor data with injected anomalies:</p>
+                                                <ul>
+                                                    <li>15,000 samples</li>
+                                                    <li>12% anomaly rate</li>
+                                                    <li>3 sensors: temperature, humidity, luminosity</li>
+                                                    <li>Anomaly types: spikes, drifts, stuck values</li>
+                                                </ul>
+                                            </div>
+                                        </div>
+                                        <div class="training-step">
+                                            <div class="step-number">2</div>
+                                            <div class="step-content">
+                                                <h4>Create Windows</h4>
+                                                <p>Apply sliding window with:</p>
+                                                <ul>
+                                                    <li>Window size: 60 timesteps</li>
+                                                    <li>Stride: 30 (50% overlap)</li>
+                                                    <li>Window label: anomaly if >20% points are anomalous</li>
+                                                </ul>
+                                            </div>
+                                        </div>
+                                        <div class="training-step">
+                                            <div class="step-number">3</div>
+                                            <div class="step-content">
+                                                <h4>Train Sparse Encoder</h4>
+                                                <p>Fit sparse encoder on all windows:</p>
+                                                <ul>
+                                                    <li>Extract 24 features per window</li>
+                                                    <li>Calculate feature importance</li>
+                                                    <li>Select top-12 features</li>
+                                                    <li>Fit StandardScaler</li>
+                                                </ul>
+                                            </div>
+                                        </div>
+                                        <div class="training-step">
+                                            <div class="step-number">4</div>
+                                            <div class="step-content">
+                                                <h4>Train Dense Autoencoder</h4>
+                                                <p>Train on normal windows only:</p>
+                                                <ul>
+                                                    <li>Flatten windows: (n_windows, 60, 3) → (n_windows, 180)</li>
+                                                    <li>StandardScaler normalization</li>
+                                                    <li>Filter normal windows (labels == 0)</li>
+                                                    <li>Train for 30 epochs with MSE loss</li>
+                                                </ul>
+                                            </div>
+                                        </div>
+                                        <div class="training-step">
+                                            <div class="step-number">5</div>
+                                            <div class="step-content">
+                                                <h4>Save Models</h4>
+                                                <p>Persist trained models:</p>
+                                                <ul>
+                                                    <li><code>sparse_encoder.pkl</code> - Pickled sparse encoder</li>
+                                                    <li><code>dense_encoder.pth</code> - PyTorch checkpoint</li>
+                                                    <li><code>model_metadata.json</code> - Configuration metadata</li>
+                                                </ul>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="content-block">
+                                    <h3>Running Training</h3>
+                                    <div class="code-block">
+                                        <pre><code># Install dependencies
+pip install -r requirements.txt
+
+# Run training script
+python train.py
+
+# Expected output:
+# [1/5] Generating training data...
+# [2/5] Creating sliding windows...
+# [3/5] Training Sparse Encoder...
+# [4/5] Training Dense Autoencoder...
+# [5/5] Saving trained models...
+# ✅ Training complete!</code></pre>
+                                    </div>
+                                </div>
+                            </div>
+                        </section>
+
+                        <!-- Section 8: Inference -->
+                        <section id="inference" class="guide-section">
+                            <div class="section-header" onclick="toggleSection(this)">
+                                <h2><span class="section-number">9</span> Inference & Prediction</h2>
+                                <i class="fas fa-chevron-down"></i>
+                            </div>
+                            <div class="section-content">
+                                <div class="content-block">
+                                    <h3>Prediction Pipeline</h3>
+                                    <div class="pipeline-diagram">
+                                        <div class="pipeline-step">
+                                            <div class="pipeline-icon"><i class="fas fa-database"></i></div>
+                                            <div class="pipeline-content">
+                                                <h4>1. Input Validation</h4>
+                                                <p>Validate 60 Firebase documents</p>
+                                            </div>
+                                        </div>
+                                        <div class="pipeline-step">
+                                            <div class="pipeline-icon"><i class="fas fa-exchange-alt"></i></div>
+                                            <div class="pipeline-content">
+                                                <h4>2. Feature Extraction</h4>
+                                                <p>Convert to numpy array (60 × 3)</p>
+                                            </div>
+                                        </div>
+                                        <div class="pipeline-step">
+                                            <div class="pipeline-icon"><i class="fas fa-chart-bar"></i></div>
+                                            <div class="pipeline-content">
+                                                <h4>3. Sparse Encoding</h4>
+                                                <p>Extract top-12 features → sparse_anomaly_score</p>
+                                            </div>
+                                        </div>
+                                        <div class="pipeline-step">
+                                            <div class="pipeline-icon"><i class="fas fa-brain"></i></div>
+                                            <div class="pipeline-content">
+                                                <h4>4. Dense Encoding</h4>
+                                                <p>Autoencoder forward pass → reconstruction_error</p>
+                                            </div>
+                                        </div>
+                                        <div class="pipeline-step">
+                                            <div class="pipeline-icon"><i class="fas fa-balance-scale"></i></div>
+                                            <div class="pipeline-content">
+                                                <h4>5. Fusion</h4>
+                                                <p>Combine scores → final prediction</p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="content-block">
+                                    <h3>Prediction Logic</h3>
+                                    <div class="code-block">
+                                        <pre><code># Thresholds
+DENSE_THRESHOLD = 0.02
+SPARSE_THRESHOLD = 0.5
+
+# Calculate scores
+reconstruction_error = MSE(input, reconstructed)
+sparse_anomaly_score = mean(sparse_features)
+
+# Individual predictions
+dense_anomaly = reconstruction_error > DENSE_THRESHOLD
+sparse_anomaly = sparse_anomaly_score > SPARSE_THRESHOLD
+
+# Final prediction (OR logic)
+is_anomaly = dense_anomaly OR sparse_anomaly
+
+# Confidence score
+confidence = min(1.0, (reconstruction_error / DENSE_THRESHOLD + sparse_anomaly_score) / 2)</code></pre>
+                                    </div>
+                                </div>
+                                <div class="content-block">
+                                    <h3>Response Format</h3>
+                                    <div class="code-block">
+                                        <pre><code>{
+  "is_anomaly": true,
+  "confidence": 0.85,
+  "reconstruction_error": 0.035,
+  "sparse_anomaly_score": 0.72,
+  "explanation": "⚠️ Anomaly detected! Primary indicator: temperature_std (weight: 0.234)...",
+  "top_features": [
+    ["temperature_std", 0.234],
+    ["humidite_range", 0.189],
+    ...
+  ],
+  "timestamp": "2024-01-01T12:00:00"
+}</code></pre>
+                                    </div>
+                                </div>
+                            </div>
+                        </section>
+
+                        <!-- Section 9: API Integration -->
+                        <section id="api-integration" class="guide-section">
+                            <div class="section-header" onclick="toggleSection(this)">
+                                <h2><span class="section-number">10</span> API Integration</h2>
+                                <i class="fas fa-chevron-down"></i>
+                            </div>
+                            <div class="section-content">
+                                <div class="content-block">
+                                    <h3>FastAPI Endpoints</h3>
+                                    <div class="endpoint-list">
+                                        <div class="endpoint-item">
+                                            <div class="endpoint-method get">GET</div>
+                                            <div class="endpoint-path">/</div>
+                                            <div class="endpoint-desc">API information</div>
+                                        </div>
+                                        <div class="endpoint-item">
+                                            <div class="endpoint-method get">GET</div>
+                                            <div class="endpoint-path">/health</div>
+                                            <div class="endpoint-desc">Health check</div>
+                                        </div>
+                                        <div class="endpoint-item">
+                                            <div class="endpoint-method post">POST</div>
+                                            <div class="endpoint-path">/validate</div>
+                                            <div class="endpoint-desc">Validate documents</div>
+                                        </div>
+                                        <div class="endpoint-item">
+                                            <div class="endpoint-method post">POST</div>
+                                            <div class="endpoint-path">/predict</div>
+                                            <div class="endpoint-desc">Main prediction endpoint</div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="content-block">
+                                    <h3>Example Usage</h3>
+                                    <div class="code-block">
+                                        <pre><code>import requests
+
+# Prepare data
+documents = [
+    {"temperature": 23.4, "humidite": 61.2, "luminosite": 180.0, "timestamp": 1234567890},
+    {"temperature": 23.5, "humidite": 61.0, "luminosite": 182.0, "timestamp": 1234567891},
+    # ... 60 total documents
+]
+
+# Make prediction
+response = requests.post(
+    "http://127.0.0.1:8000/predict",
+    json={"documents": documents}
+)
+
+result = response.json()
+if result['is_anomaly']:
+    print(f"⚠️ ALERT: {result['explanation']}")</code></pre>
+                                    </div>
+                                </div>
+                                <div class="content-block">
+                                    <h3>Firebase Integration</h3>
+                                    <div class="code-block">
+                                        <pre><code>from firebase_admin import firestore
+import requests
+
+# Initialize Firebase
+db = firestore.client()
+
+# Fetch latest 60 readings
+docs_ref = db.collection('mesures_meteo')\
+    .order_by('timestamp', direction=firestore.Query.DESCENDING)\
+    .limit(60)
+
+firebase_docs = [doc.to_dict() for doc in docs_ref.stream()]
+firebase_docs.reverse()  # Oldest first
+
+# Make prediction
+response = requests.post(
+    "http://127.0.0.1:8000/predict",
+    json={"documents": firebase_docs}
+)
+
+result = response.json()</code></pre>
+                                    </div>
+                                </div>
+                            </div>
+                        </section>
+
+                        <!-- Section 10: Deployment -->
+                        <section id="deployment" class="guide-section">
+                            <div class="section-header" onclick="toggleSection(this)">
+                                <h2><span class="section-number">11</span> Deployment & Production</h2>
+                                <i class="fas fa-chevron-down"></i>
+                            </div>
+                            <div class="section-content">
+                                <div class="content-block">
+                                    <h3>Running the API Server</h3>
+                                    <div class="code-block">
+                                        <pre><code># Method 1: Using run_api.py
+python run_api.py
+
+# Method 2: Using uvicorn directly
+uvicorn api:app --host 127.0.0.1 --port 8000
+
+# Method 3: Production with workers
+uvicorn api:app --host 0.0.0.0 --port 8000 --workers 4</code></pre>
+                                    </div>
+                                </div>
+                                <div class="content-block">
+                                    <h3>Production Considerations</h3>
+                                    <ul>
+                                        <li><strong>Model Loading:</strong> Models load once on startup (fast inference)</li>
+                                        <li><strong>Error Handling:</strong> Comprehensive validation and error messages</li>
+                                        <li><strong>Scalability:</strong> Stateless API (can scale horizontally)</li>
+                                        <li><strong>Monitoring:</strong> Health check endpoint for monitoring</li>
+                                        <li><strong>Security:</strong> Add authentication/rate limiting in production</li>
+                                    </ul>
+                                </div>
+                                <div class="content-block">
+                                    <h3>Docker Deployment</h3>
+                                    <div class="code-block">
+                                        <pre><code># Dockerfile example
+FROM python:3.9-slim
+
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY . .
+RUN python train.py  # Train models
+
+EXPOSE 8000
+CMD ["python", "run_api.py"]</code></pre>
+                                    </div>
+                                </div>
+                            </div>
+                        </section>
+                    </div>
+                </div>
+            </div>
+
+            <!-- API Reference Tab -->
+            <div id="api" class="tab-content">
+                <div class="content-header">
+                    <h2><i class="fas fa-code"></i> API Reference</h2>
+                </div>
+                <div class="api-reference">
+                    <div class="api-endpoint">
+                        <div class="endpoint-header">
+                            <span class="method get">GET</span>
+                            <span class="path">/</span>
+                        </div>
+                        <p class="endpoint-desc">Get API information and available endpoints</p>
+                        <div class="endpoint-response">
+                            <h4>Response:</h4>
+                            <pre><code>{
+  "service": "SPLADE-IoT Firebase Anomaly Detection",
+  "version": "2.0",
+  "status": "running",
+  "endpoints": {...},
+  "feature_contract": {...}
+}</code></pre>
+                        </div>
+                    </div>
+
+                    <div class="api-endpoint">
+                        <div class="endpoint-header">
+                            <span class="method get">GET</span>
+                            <span class="path">/health</span>
+                        </div>
+                        <p class="endpoint-desc">Check API health and model loading status</p>
+                        <div class="endpoint-response">
+                            <h4>Response:</h4>
+                            <pre><code>{
+  "status": "healthy",
+  "models_loaded": true,
+  "timestamp": "2024-01-01T12:00:00"
+}</code></pre>
+                        </div>
+                    </div>
+
+                    <div class="api-endpoint">
+                        <div class="endpoint-header">
+                            <span class="method post">POST</span>
+                            <span class="path">/validate</span>
+                        </div>
+                        <p class="endpoint-desc">Validate Firebase documents without prediction</p>
+                        <div class="endpoint-request">
+                            <h4>Request Body:</h4>
+                            <pre><code>{
+  "documents": [
+    {"temperature": 23.4, "humidite": 61.2, "luminosite": 180.0},
+    ...
+  ]
+}</code></pre>
+                        </div>
+                        <div class="endpoint-response">
+                            <h4>Response:</h4>
+                            <pre><code>{
+  "status": "success",
+  "validation": {
+    "valid": 60,
+    "invalid": 0,
+    "errors": []
+  },
+  "ready_for_prediction": true
+}</code></pre>
+                        </div>
+                    </div>
+
+                    <div class="api-endpoint">
+                        <div class="endpoint-header">
+                            <span class="method post">POST</span>
+                            <span class="path">/predict</span>
+                        </div>
+                        <p class="endpoint-desc">Main prediction endpoint - requires exactly 60 documents</p>
+                        <div class="endpoint-request">
+                            <h4>Request Body:</h4>
+                            <pre><code>{
+  "documents": [
+    {
+      "temperature": 23.4,
+      "humidite": 61.2,
+      "luminosite": 180.0,
+      "timestamp": 1234567890
+    },
+    ... // 60 total
+  ]
+}</code></pre>
+                        </div>
+                        <div class="endpoint-response">
+                            <h4>Response:</h4>
+                            <pre><code>{
+  "is_anomaly": false,
+  "confidence": 0.45,
+  "reconstruction_error": 0.015,
+  "sparse_anomaly_score": 0.32,
+  "explanation": "✅ Normal operation...",
+  "top_features": [
+    ["temperature_mean", 0.234],
+    ["humidite_std", 0.189]
+  ],
+  "timestamp": "2024-01-01T12:00:00"
+}</code></pre>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="/static/app.js"></script>
+</body>
+</html>
+

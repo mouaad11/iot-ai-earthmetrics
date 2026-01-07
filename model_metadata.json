@@ -1,0 +1,10 @@
+{
+  "feature_order": [
+    "temperature",
+    "humidite",
+    "luminosite"
+  ],
+  "window_size": 60,
+  "n_sensors": 3,
+  "timestamp": "2026-01-04T03:40:19.689622"
+}
